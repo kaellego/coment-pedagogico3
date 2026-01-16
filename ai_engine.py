@@ -1,27 +1,27 @@
 import requests
-import json
 
 class GeminiContent:
     def __init__(self, api_key):
         self.api_key = api_key
-        # Alterado para gemini-2.0-flash que você usou no início e v1beta
         self.url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={self.api_key}"
+        self.historico = []
 
-    def gerar(self, contexto):
-        payload = {
-            "contents": [{"parts": [{"text": f"Gere uma frase curta (10 palavras) para professores sobre {contexto}."}]}]
-        }
+    def gerar_comentario_palestra(self, transcricao):
+        prompt = f"""
+        Palestra: "{transcricao}"
+        Comentários anteriores: {self.historico}
+        
+        Tarefa: Escreva um comentário NOVO, curto e empolgado (máx 12 palavras) sobre um ponto específico da palestra acima. 
+        Use emojis. Não repita ideias dos comentários anteriores.
+        """
+        
+        payload = {"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"temperature": 1.0}}
         try:
-            print(f"DEBUG: Enviando prompt para Gemini 2.0...")
             response = requests.post(self.url, json=payload, timeout=10)
-            print(f"DEBUG: Status Code API: {response.status_code}")
-            
-            data = response.json()
-            if response.status_code != 200:
-                print(f"❌ ERRO API: {data.get('error', {}).get('message', 'Erro desconhecido')}")
-                return "Inovação é o futuro da educação!"
-
-            return data['candidates'][0]['content']['parts'][0]['text'].strip()
-        except Exception as e:
-            print(f"❌ Erro na geração: {e}")
-            return "Educação em foco!"
+            if response.status_code == 200:
+                texto = response.json()['candidates'][0]['content']['parts'][0]['text'].strip()
+                self.historico.append(texto[:15])
+                return texto
+            return "Muito interessante essa parte da palestra! 🚀"
+        except:
+            return "Excelente reflexão para nossa prática! 📚"

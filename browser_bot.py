@@ -4,25 +4,43 @@ from playwright.sync_api import sync_playwright
 from ai_engine import GeminiContent
 
 class CadernoVirtualBot:
-    def __init__(self, api_key, usuario, senha):
+    def __init__(self, api_key, usuario, senha, transcricao):
         self.ai = GeminiContent(api_key)
         self.usuario = usuario
         self.senha = senha
-        self.url_social = "https://semanapedagogica.cadernovirtual.com.br/aluno/social"
+        self.transcricao = transcricao
+        self.url_base = "https://semanapedagogica.cadernovirtual.com.br/aluno/"
 
-    def postar_pensamento(self, page):
-        print("\n📝 Iniciando nova postagem...")
+    def fazer_login(self, page):
+        print(f"🔑 Tentando login para o usuário: {self.usuario}...")
+        page.goto(self.url_base)
         try:
-            texto = self.ai.gerar("tecnologia na educação, metodologias ativas e inovação, metodologia SENAI, aprendizado")
+            # Espera e preenche o usuário (CPF ou Email)
+            page.wait_for_selector('input', timeout=20000)
+            page.locator('input').first.fill(self.usuario)
             
-            # Tenta clicar no ícone TextFieldsIcon de forma direta
-            # Se ele estiver 'disabled', o force=True ajuda a ignorar a trava do CSS
-            print("LOG: Clicando no ícone de texto...")
-            page.wait_for_selector('[data-testid="TextFieldsIcon"]', timeout=20000)
+            # Preenche a senha
+            page.locator('input[type="password"]').fill(self.senha)
+            
+            # Clica no botão Entrar (usando o texto exato que você passou)
+            page.click('button:has-text("Entrar")')
+            
+            # Aguarda carregar a parte social
+            page.wait_for_url("**/social", timeout=30000)
+            print("✅ Login realizado e página Social carregada!")
+        except Exception as e:
+            print(f"❌ Erro no login: {e}. Verifique se a página carregou corretamente.")
+
+    def postar_comentario(self, page):
+        print("\n📝 Postando novo insight...")
+        try:
+            texto = self.ai.gerar_comentario_palestra(self.transcricao)
+            
+            # Abre o formulário
+            page.wait_for_selector('[data-testid="TextFieldsIcon"]', timeout=15000)
             page.click('[data-testid="TextFieldsIcon"]', force=True)
             
-            # Aguarda o editor carregar
-            print("LOG: Preenchendo editor...")
+            # Preenche o editor
             page.wait_for_selector(".ql-editor", timeout=10000)
             editor = page.locator(".ql-editor")
             editor.click()
@@ -30,39 +48,49 @@ class CadernoVirtualBot:
             page.keyboard.press("Backspace")
             page.keyboard.type(texto)
 
-            # Clica no botão SALVAR (aquele azul no final do form)
-            print("LOG: Salvando...")
-            # Busca o botão que contém o texto Salvar e clica
-            page.locator('button:has-text("Salvar")').click()
-            
-            print("✅ SUCESSO!")
-        except Exception as e:
-            print(f"❌ Erro na postagem: {e}")
+            # Escolhe fundo aleatório
+            page.locator('id=gallery_miniature_image').nth(random.randint(0, 15)).click()
 
-    def rodar(self, total=5):
+            # Salva
+            page.click('button:has-text("Salvar")')
+            print(f"✅ Postado: {texto}")
+            return True
+        except Exception as e:
+            print(f"⚠️ Falha na postagem: {e}")
+            return False
+
+    def rodar(self, total_postagens=10):
         with sync_playwright() as p:
-            browser = p.chromium.launch(headless=False, slow_mo=500)
+            # slow_mo reduzido para ser mais rápido
+            browser = p.chromium.launch(headless=False, slow_mo=200)
             page = browser.new_page()
             
-            # Login
-            page.goto("https://semanapedagogica.cadernovirtual.com.br/aluno/")
-            print("🔑 Aguardando login... (Faça-o manualmente se necessário)")
+            self.fazer_login(page)
             
-            # Espera carregar a página social após o login
-            page.wait_for_url("**/social", timeout=90000)
-            
-            for i in range(total):
-                print(f"\n--- Rodada {i+1} de {total} ---")
-                self.postar_pensamento(page)
+            for i in range(total_postagens):
+                print(f"\n--- Progresso: {i+1}/{total_postagens} ---")
+                sucesso = self.postar_comentario(page)
                 
-                if i < total - 1:
-                    espera = random.randint(30, 50)
-                    print(f"⏳ Aguardando {espera}s...")
+                if i < total_postagens - 1:
+                    # TEMPO REDUZIDO: entre 15 e 30 segundos
+                    espera = random.randint(15, 30)
+                    print(f"⏳ Aguardando {espera}s para a próxima...")
                     time.sleep(espera)
             
+            print("\n✨ Maratona de postagens concluída!")
+            time.sleep(5)
             browser.close()
 
 if __name__ == "__main__":
-    CHAVE = "AIzaSyASYgTW4R2785t7JzxB0_HD1YBjLM6MuLA"
-    bot = CadernoVirtualBot(CHAVE, "75359006153", "123")
-    bot.rodar(total=5)
+    # CONFIGURAÇÕES
+    CHAVE_GEMINI = "AIzaSyASYgTW4R2785t7JzxB0_HD1YBjLM6MuLA"
+    USUARIO_SITE = "75359006153"
+    SENHA_SITE = "123"
+    
+    TEXTO_PALESTRA = """
+    Insira aqui o texto da palestra que está ocorrendo para o bot comentar.
+    Exemplo: A inclusão digital nas escolas rurais e os desafios da conectividade.
+    """
+
+    bot = CadernoVirtualBot(CHAVE_GEMINI, USUARIO_SITE, SENHA_SITE, TEXTO_PALESTRA)
+    bot.rodar(total_postagens=20) # Define quantas postagens quer fazer no total

@@ -49,31 +49,22 @@ class CadernoVirtualBot:
                     print(f"\n--- Rodada {i+1}/{total} ---")
                     msg = self.ai.gerar_comentario_unico(self.transcricao)
                     
-                    # Abrir Form
+                    if msg is None:
+                        print("🚫 Pulando postagem: Chave de API inválida ou erro na IA.")
+                        continue # Pula para a próxima rodada ou para o script
+                    
+                    # ... resto do código de postagem (clicar no ícone, preencher, salvar) ...
                     page.wait_for_selector('[data-testid="TextFieldsIcon"]', timeout=15000)
                     page.click('[data-testid="TextFieldsIcon"]', force=True)
-                    
-                    # Preencher
                     page.wait_for_selector(".ql-editor")
-                    page.locator(".ql-editor").click()
-                    page.keyboard.press("Control+A")
-                    page.keyboard.press("Backspace")
-                    page.keyboard.type(msg)
-                    
-                    # Variar o fundo (0 a 30 conforme seu HTML anterior)
-                    page.locator('id=gallery_miniature_image').nth(random.randint(0, 20)).click()
-                    
-                    # Salvar
+                    page.locator(".ql-editor").fill(msg)
+                    page.locator('id=gallery_miniature_image').nth(random.randint(0, 15)).click()
                     page.click('button:has-text("Salvar")')
-                    print(f"✅ Enviado: {msg}")
+                    print(f"✅ Postado com IA: {msg}")
                     
-                    # Tempo reduzido entre postagens
-                    espera = random.randint(20, 45)
-                    print(f"⏳ Próxima em {espera}s...")
-                    time.sleep(espera)
-                    
+                    time.sleep(random.randint(20, 40))
                 except Exception as e:
-                    print(f"⚠️ Falha nesta rodada: {e}")
+                    print(f"⚠️ Erro: {e}")
                     page.reload() # Tenta recarregar a página em caso de erro
 
             browser.close()

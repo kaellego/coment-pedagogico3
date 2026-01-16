@@ -12,7 +12,7 @@ class CadernoVirtualBot:
         self.session_file = "sessao.json"
         self.url_social = "https://semanapedagogica.cadernovirtual.com.br/aluno/social"
 
-    def rodar(self, tema_da_palestra, total=10):
+    def rodar(self, tema_da_palestra, total=80):
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=False)
             
@@ -73,12 +73,10 @@ class CadernoVirtualBot:
                 browser.close()
 
 if __name__ == "__main__":
-    # CONFIGURAÇÕES
     USER = "75359006153"
     PASS = "123"
     
     bot = CadernoVirtualBot(USER, PASS)
     
-    # Mude o primeiro parâmetro conforme o que estiver passando na palestra:
-    # Opções: "IA", "ETICA", "FUTURO" ou "GERAL"
-    bot.rodar("IA", total=10)
+    # IMPORTANTE: Use um dos nomes que estão no dicionário acima
+    bot.rodar("GERAL", total=10)
